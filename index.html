@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-plan-source="device">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A study tracker with on-device progress.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f8faf8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Study tracker">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="./style.css">
+  <title>Study tracker</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to tracker</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a href="#today" class="brand"><img src="./assets/icon-192.png" width="35" height="35" alt=""><span id="brand-name">Study tracker</span></a>
+      <div class="tools">
+        <select id="theme" aria-label="Appearance">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <button id="export" type="button" disabled>Export</button>
+        <button id="import" type="button" disabled>Import</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </header>
+  <div class="shell">
+    <section id="overview" aria-label="Tracker progress"></section>
+    <nav id="views" class="views" aria-label="Tracker views">
+      <a href="#today" data-view="today">Today</a>
+      <a href="#week" data-view="week">Week</a>
+      <a href="#calendar" data-view="calendar">Calendar</a>
+      <a href="#map" data-view="map">Map</a>
+      <a href="#after" data-view="after">After</a>
+    </nav>
+    <main id="main" tabindex="-1">
+      <p class="empty">Loading the study plan…</p>
+    </main>
+    <noscript><p>The tracker needs JavaScript to load the plan and save progress.</p></noscript>
+  </div>
+  <p id="status" class="toast" role="status" aria-live="polite"></p>
+  <dialog id="editor" aria-labelledby="dialog-title">
+    <form id="editor-form">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-fields" class="dialog-fields"></div>
+      <div class="dialog-actions">
+        <button type="button" id="dialog-cancel">Cancel</button>
+        <button type="submit" class="primary" id="dialog-submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="./app.js" defer></script>
+</body>
+</html>
