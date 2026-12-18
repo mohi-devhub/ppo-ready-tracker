@@ -324,6 +324,7 @@ a.calendar-done:hover { background: var(--green-ink); }
 .map-row { display: flex; gap: 7px; align-items: center; min-height: 46px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .map-row > div { min-width: 0; }
 .deadline-list .map-date { flex: 0 0 140px; color: var(--red); }
+.history-row .map-date { flex: 0 0 140px; }
 .map-note { margin: 10px 16px 14px; }
 .project .map-list { padding-inline: 8px; }
 .project .map-row { align-items: flex-start; padding-block: 7px; }
@@ -415,6 +416,7 @@ dialog::backdrop { background: #0e191385; }
   .tick-hit { flex-basis: 39px; width: 39px; }
   .day-foot { padding-inline: 11px; }
   .deadline-list .map-date { flex-basis: 88px; font-size: .68rem; }
+  .history-row .map-date { flex-basis: 88px; font-size: .68rem; }
   .panel-head { padding-inline: 12px; }
   .field > input, .field > select, .field > textarea, .day-controls > input, .notes textarea { font-size: 16px; }
 }

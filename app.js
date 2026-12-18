@@ -116,7 +116,8 @@ function shortString(value, max = 400) {
   return typeof value === "string" && value.length <= max;
 }
 
-function readBackup(backup) {
+function readBackup(backup, context = { plan, dayByDate, sets, baseItems }) {
+  const { plan, dayByDate, sets, baseItems } = context;
   if (!record(backup) || backup.plan !== plan.id || backup.version !== 1 || !record(backup.progress)) {
     throw new Error("Choose a version 1 backup from this study tracker.");
   }
@@ -129,7 +130,7 @@ function readBackup(backup) {
 
   const added = value.added.map((item) => {
     if (!record(item) || typeof item.id !== "string" || !/^custom-[a-f0-9-]{36}$/.test(item.id)
-        || !inPlan(item.date) || !kinds.includes(item.kind) || !shortString(item.text)
+        || !dayByDate.has(item.date) || !kinds.includes(item.kind) || !shortString(item.text)
         || !item.text.trim() || typeof item.optional !== "boolean") {
       throw new Error("This backup contains an invalid added item.");
     }
@@ -152,7 +153,7 @@ function readBackup(backup) {
   next.afterNotes = value.afterNotes;
 
   for (const [date, info] of Object.entries(value.day)) {
-    if (!inPlan(date) || !record(info) || (info.status != null && !statuses.includes(info.status))
+    if (!dayByDate.has(date) || !record(info) || (info.status != null && !statuses.includes(info.status))
         || (info.felt != null && ![1, 2, 3].includes(info.felt))
         || (info.note != null && !shortString(info.note, 240))) {
       throw new Error("This backup contains an invalid day entry.");
@@ -170,13 +171,13 @@ function readBackup(backup) {
     if (edit.date != null) {
       const valid = item.type === "parked" || item.type === "pitch"
         ? !edit.date || (validDate(edit.date) && edit.date > plan.end)
-        : (item.type !== "task" && !edit.date) || inPlan(edit.date);
+        : (item.type !== "task" && !edit.date) || dayByDate.has(edit.date);
       if (!valid) throw new Error("This backup contains a date outside its allowed range.");
       result.date = edit.date;
     }
     if (edit.dates != null) {
       if (item.type !== "deadline" || !Array.isArray(edit.dates) || edit.dates.length > (item.tbc ? 2 : 1)
-          || (!item.tbc && edit.dates.length !== 1) || !edit.dates.every(inPlan)) {
+          || (!item.tbc && edit.dates.length !== 1) || !edit.dates.every((date) => dayByDate.has(date))) {
         throw new Error("This backup contains invalid deadline dates.");
       }
       result.dates = [...new Set(edit.dates)].sort();
@@ -250,13 +251,15 @@ function currentModel() {
   const deadlinesByDate = new Map(plan.days.map(({ date }) => [date, []]));
   const problems = new Map();
   for (const item of deadlines.values()) {
+    if (item.historyStatus) continue;
     for (const date of item.dates) deadlinesByDate.get(date).push(item);
   }
-  for (const task of tasks) {
-    byDate.get(task.date).push(task);
+  for (const task of tasks) byDate.get(task.date).push(task);
+  const archived = (plan.archivedTasks ?? []).map((task) => ({ ...task, archived: true, check: task.id }));
+  for (const task of [...tasks, ...archived]) {
     if (!task.problem) continue;
-    const group = problems.get(task.problem) ?? { set: task.set, date: task.date, done: true };
-    group.date = task.date;
+    const group = problems.get(task.problem) ?? { set: task.set, date: null, done: true };
+    if (!task.archived) group.date = task.date;
     group.done &&= checked.has(task.check);
     problems.set(task.problem, group);
   }
@@ -428,7 +431,8 @@ function dayCard(date) {
 }
 
 function carryOver() {
-  const missed = model.tasks.filter((task) => task.date < currentDay && !model.checked.has(task.check)
+  const missed = model.tasks.filter((task) => task.date >= plan.start && task.date < currentDay
+    && !(task.optional && task.kind === "LEARN") && !model.checked.has(task.check)
     && !state.dismissed.includes(task.id) && (task.kind !== "REDO" || state.edits[task.id]?.text || !baseItems.has(task.id)));
   return node("aside", { className: "panel carry" },
     node("header", { className: "panel-head" },
@@ -464,7 +468,7 @@ function todayView() {
 function weekView(date) {
   const week = plan.weeks.find((entry) => entry.start <= date && entry.end >= date);
   const number = String(week.number).padStart(2, "0");
-  const goal = model.problems.filter((problem) => problem.date >= week.start && problem.date <= week.end);
+  const goal = model.problems.filter((problem) => problem.date && problem.date >= week.start && problem.date <= week.end);
   const complete = goal.filter((problem) => problem.done).length;
   const nav = node("div", { className: "week-controls" },
     week.number > 0 ? link("‹ Previous", `#week/${plan.weeks[week.number - 1].start}`, "button") : button("‹ Previous", () => {}, "", { disabled: true }),
@@ -563,7 +567,9 @@ function deadlineRow(item) {
 }
 
 function mapView() {
-  const rows = [...model.deadlines.values()].map(deadlineRow);
+  const deadlines = [...model.deadlines.values()];
+  const rows = deadlines.filter((item) => !item.historyStatus).map(deadlineRow);
+  const history = deadlines.filter((item) => item.historyStatus);
   const projects = plan.projects.map((group) => node("section", { className: "panel project" },
     node("header", { className: "panel-head" }, text("h2", group.title)),
     node("ul", { className: "map-list" }, group.gates.map(({ id }) => {
@@ -575,7 +581,13 @@ function mapView() {
     node("section", { className: "panel deadlines" },
       node("header", { className: "panel-head" }, text("h2", "Hard deadlines"), text("span", "IST", "micro")),
       node("ul", { className: "map-list deadline-list" }, rows),
-      text("p", plan.deadlineNote, "muted map-note")),
+      plan.deadlineNote && text("p", plan.deadlineNote, "muted map-note")),
+    history.length > 0 && node("section", { className: "panel" },
+      node("header", { className: "panel-head" }, text("h2", "Commitment history")),
+      node("ul", { className: "map-list" }, history.map((item) => node("li", { className: "map-row history-row" },
+        text("span", item.dates.map((date) => dateLabel(shortDate, date)).join(" / "), "micro map-date"),
+        node("div", {}, text("strong", item.text),
+          text("span", item.historyStatus, "task-detail")))))),
     node("div", { className: "project-grid" }, projects),
     text("p", plan.ocrTargets, "muted"),
     node("section", { className: "panel normal-day" },
@@ -778,8 +790,28 @@ async function importBackup(event) {
   if (!file) return;
   let next;
   try {
-    if (file.size > 1024 * 1024) throw new Error("Choose a tracker backup under 1 MB.");
-    next = readBackup(JSON.parse(await file.text()));
+    if (file.size > 1024 * 1024) throw new Error("Choose a tracker file under 1 MB.");
+    const raw = await file.text();
+    const value = JSON.parse(raw);
+    if (record(value) && Array.isArray(value.tasks)) {
+      const context = preparePlan(value);
+      if (document.documentElement.dataset.planSource !== "device") {
+        throw new Error("This copy loads plan.json from the tracker folder. Refresh to load it.");
+      }
+      if (context.plan.id !== plan.id) throw new Error("Choose an updated file for this study plan.");
+      readBackup(backup(), context);
+      openEditor("Update study plan", [
+        text("p", "Use the new schedule with your saved checkmarks, notes, and edits.", "muted"),
+      ], () => {
+        const currentBackup = backup();
+        readBackup(currentBackup, context);
+        localStorage.setItem(storageKey, JSON.stringify(currentBackup));
+        localStorage.setItem(devicePlanKey, raw);
+        location.reload();
+      }, "Apply plan");
+      return;
+    }
+    next = readBackup(value);
   } catch (error) {
     say(error instanceof SyntaxError ? "This file is not valid JSON." : error.message);
     return;
@@ -817,24 +849,30 @@ function showPlanPicker(problem = "") {
     node("div", {}, load, input), error));
 }
 
-function loadPlan(value) {
+function preparePlan(value) {
   if (!record(value) || !shortString(value.id, 100) || !shortString(value.title, 100)
       || !validDate(value.start) || !validDate(value.end)
       || !["days", "tasks", "deadlines", "weeks", "sets", "projects", "phases", "rules", "sources"]
         .every((key) => Array.isArray(value[key]))) {
     throw new Error("Choose a valid study tracker plan.");
   }
-  plan = value;
+  return {
+    plan: value,
+    dayByDate: new Map(value.days.map((day) => [day.date, day])),
+    sets: new Map(value.sets.map((set) => [set.id, set])),
+    baseItems: new Map([
+      ...[...value.tasks, ...(value.archivedTasks ?? [])].map((item) => ({ ...item, type: "task" })),
+      ...value.deadlines.map((item) => ({ ...item, type: "deadline" })),
+      ...value.projects.flatMap((group) => group.gates.map((item) => ({ ...item, type: "gate" }))),
+      ...value.after.pitches.map((item) => ({ ...item, type: "pitch" })),
+      ...value.after.parked.map((item) => ({ ...item, type: "parked" })),
+    ].map((item) => [item.id, item])),
+  };
+}
+
+function loadPlan(value) {
+  ({ plan, dayByDate, sets, baseItems } = preparePlan(value));
   storageKey = `study-tracker:${plan.id}:v1`;
-  dayByDate = new Map(plan.days.map((day) => [day.date, day]));
-  sets = new Map(plan.sets.map((set) => [set.id, set]));
-  baseItems = new Map([
-    ...plan.tasks.map((item) => ({ ...item, type: "task" })),
-    ...plan.deadlines.map((item) => ({ ...item, type: "deadline" })),
-    ...plan.projects.flatMap((group) => group.gates.map((item) => ({ ...item, type: "gate" }))),
-    ...plan.after.pitches.map((item) => ({ ...item, type: "pitch" })),
-    ...plan.after.parked.map((item) => ({ ...item, type: "parked" })),
-  ].map((item) => [item.id, item]));
   state = blankState();
   try {
     const stored = localStorage.getItem(storageKey);
