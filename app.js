@@ -234,7 +234,10 @@ function getItem(id) {
 }
 
 function taskDate(task, deadlines) {
-  return task.deadline ? deadlines.get(task.deadline).dates[0] : task.date;
+  if (task.deadline) return deadlines.get(task.deadline).dates[0];
+  const plannedDate = baseItems.get(task.id)?.date;
+  if (task.date < plan.start && plannedDate && plannedDate >= plan.start) return plannedDate;
+  return task.date;
 }
 
 function currentModel() {
@@ -467,18 +470,19 @@ function todayView() {
 
 function weekView(date) {
   const week = plan.weeks.find((entry) => entry.start <= date && entry.end >= date);
+  const start = nearestDay(week.start);
   const number = String(week.number).padStart(2, "0");
-  const goal = model.problems.filter((problem) => problem.date && problem.date >= week.start && problem.date <= week.end);
+  const goal = model.problems.filter((problem) => problem.date && problem.date >= start && problem.date <= week.end);
   const complete = goal.filter((problem) => problem.done).length;
   const nav = node("div", { className: "week-controls" },
-    week.number > 0 ? link("‹ Previous", `#week/${plan.weeks[week.number - 1].start}`, "button") : button("‹ Previous", () => {}, "", { disabled: true }),
+    week.number > 0 ? link("‹ Previous", `#week/${nearestDay(plan.weeks[week.number - 1].start)}`, "button") : button("‹ Previous", () => {}, "", { disabled: true }),
     week.number < plan.weeks.length - 1 ? link("Next ›", `#week/${plan.weeks[week.number + 1].start}`, "button") : button("Next ›", () => {}, "", { disabled: true }));
   const days = [];
-  for (let day = week.start; day <= week.end; day = addDays(day, 1)) days.push(dayCard(day));
+  for (let day = start; day <= week.end; day = addDays(day, 1)) days.push(dayCard(day));
   return node("div", { className: "view-stack" },
     node("header", { className: "section-head week-head" },
       node("div", {},
-        text("div", `WEEK ${number} · ${dateLabel(shortDate, week.start)} — ${dateLabel(shortDate, week.end)}`, "eyebrow"),
+        text("div", `WEEK ${number} · ${dateLabel(shortDate, start)} — ${dateLabel(shortDate, week.end)}`, "eyebrow"),
         text("h1", week.title), text("p", week.summary, "muted")),
       node("div", { className: "week-progress" }, ring(complete, goal.length, true), text("span", "Week done", "micro"))),
     nav, node("div", { className: "week-grid" }, days));
@@ -570,6 +574,8 @@ function mapView() {
   const deadlines = [...model.deadlines.values()];
   const rows = deadlines.filter((item) => !item.historyStatus).map(deadlineRow);
   const history = deadlines.filter((item) => item.historyStatus);
+  const pastDays = plan.days.filter(({ date }) => date < plan.start
+    && (state.day[date]?.note || state.day[date]?.felt || model.byDate.get(date).length > 0));
   const projects = plan.projects.map((group) => node("section", { className: "panel project" },
     node("header", { className: "panel-head" }, text("h2", group.title)),
     node("ul", { className: "map-list" }, group.gates.map(({ id }) => {
@@ -588,6 +594,9 @@ function mapView() {
         text("span", item.dates.map((date) => dateLabel(shortDate, date)).join(" / "), "micro map-date"),
         node("div", {}, text("strong", item.text),
           text("span", item.historyStatus, "task-detail")))))),
+    pastDays.length > 0 && node("details", { className: "hidden-tasks" },
+      text("summary", "Pre-start notes and tasks"),
+      node("div", { className: "week-grid" }, pastDays.map(({ date }) => dayCard(date)))),
     node("div", { className: "project-grid" }, projects),
     text("p", plan.ocrTargets, "muted"),
     node("section", { className: "panel normal-day" },
