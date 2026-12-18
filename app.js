@@ -78,6 +78,12 @@ function endLabel(date = plan.end) {
   return `${parts.find(({ type }) => type === "month").value} ${dt.getUTCDate()}`;
 }
 
+function durationLabel(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return [hours && `${hours} h`, remainder && `${remainder} min`].filter(Boolean).join(" ");
+}
+
 function afterLabel() {
   return `After ${endLabel()}`;
 }
@@ -234,7 +240,7 @@ function getItem(id) {
 }
 
 function taskDate(task, deadlines) {
-  if (task.deadline) return deadlines.get(task.deadline).dates[0];
+  if (task.deadline && !task.fixedDate) return deadlines.get(task.deadline).dates[0];
   const plannedDate = baseItems.get(task.id)?.date;
   if (task.date < plan.start && plannedDate && plannedDate >= plan.start) return plannedDate;
   return task.date;
@@ -355,6 +361,7 @@ function taskRow(task, carry = false) {
   const detail = [
     set && (task.number ? `${set.name} #${task.number}` : set.name),
     task.part && `Part ${task.part}`,
+    task.minutes > 0 && durationLabel(task.minutes),
     task.optional && "Optional",
   ].filter(Boolean).join(" · ");
   return node("li", { className: `task-row${checked ? " is-checked" : ""}` },
@@ -483,21 +490,25 @@ function weekView(date) {
     node("header", { className: "section-head week-head" },
       node("div", {},
         text("div", `WEEK ${number} · ${dateLabel(shortDate, start)} — ${dateLabel(shortDate, week.end)}`, "eyebrow"),
-        text("h1", week.title), text("p", week.summary, "muted")),
+        text("h1", week.title), text("p", week.summary, "muted"),
+        week.minutes != null && text("p", `${durationLabel(week.minutes)} budgeted`, "micro")),
       node("div", { className: "week-progress" }, ring(complete, goal.length, true), text("span", "Week done", "micro"))),
     nav, node("div", { className: "week-grid" }, days));
 }
 
 function capacityTable() {
-  const columns = ["TensorTonic set", `New by ${endLabel()}`, afterLabel()];
+  const showEarly = plan.sets.every((set) => Number.isInteger(set.early));
+  const columns = ["TensorTonic set", ...(showEarly ? ["By Jan 3"] : []), `By ${endLabel()}`, afterLabel()];
   const total = (key) => plan.sets.reduce((sum, set) => sum + set[key], 0);
   return node("section", { className: "panel capacity" },
     node("header", { className: "panel-head" }, text("h2", "Problem capacity")),
     node("table", {},
       node("thead", {}, node("tr", {}, columns.map((name) => node("th", { scope: "col" }, name)))),
       node("tbody", {}, plan.sets.map((set) => node("tr", {},
-        node("th", { scope: "row" }, set.name), text("td", String(set.planned)), text("td", String(set.after))))),
+        node("th", { scope: "row" }, set.name), showEarly && text("td", String(set.early)),
+        text("td", String(set.planned)), text("td", String(set.after))))),
       node("tfoot", {}, node("tr", {}, node("th", { scope: "row" }, "Total"),
+        showEarly && text("td", String(total("early"))),
         text("td", String(total("planned"))), text("td", String(total("after")))))),
     text("p", `${plan.capacity.phaseA} Phase A + ${plan.capacity.phaseB} Phase B slots · ${plan.capacity.newWorkSlots} for new work · ${plan.capacity.redoSlots} conditional Sunday redos`, "muted"),
     text("p", "Probability & Statistics · add more if needed", "micro"),
@@ -542,8 +553,10 @@ function calendarView() {
   ];
   const months = [];
   const first = utcDate(plan.start);
-  for (let offset = 0; offset < 3; offset += 1) {
-    months.push(monthGrid(isoDate(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1)))));
+  for (let offset = 0; ; offset += 1) {
+    const month = isoDate(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1)));
+    if (month > plan.end) break;
+    months.push(monthGrid(month));
   }
   return node("div", { className: "view-stack" },
     heading("Calendar", `${dateLabel(monthName, plan.start)} through ${dateLabel(monthName, plan.end)}`),
@@ -599,6 +612,14 @@ function mapView() {
       node("div", { className: "week-grid" }, pastDays.map(({ date }) => dayCard(date)))),
     node("div", { className: "project-grid" }, projects),
     text("p", plan.ocrTargets, "muted"),
+    plan.shipRules && node("section", { className: "panel" },
+      node("header", { className: "panel-head" }, text("h2", "Launch checklist · Tiers 1 and 2")),
+      node("ul", { className: "parked" }, plan.shipRules.map((rule) => text("li", rule)))),
+    plan.blogs && node("section", { className: "panel" },
+      node("header", { className: "panel-head" }, text("h2", "Blogs and portfolio")),
+      text("p", "Publish on mohith.xyz and cross-post new blogs to X and HF.", "muted map-note"),
+      node("ul", { className: "map-list" }, plan.blogs.map(([name, timing]) => node("li", { className: "map-row" },
+        node("div", {}, text("strong", name), text("span", timing, "task-detail")))))),
     node("section", { className: "panel normal-day" },
       node("header", { className: "panel-head" }, text("h2", "A normal day")),
       node("div", { className: "phases" }, plan.phases.map((phase) => node("section", {},
@@ -638,8 +659,11 @@ function afterView() {
         text("span", `${group.after} remaining · ${plan.after.problemRanges[group.id]}`, "micro")))),
       text("p", "Probability & Statistics and Core ML have zero planned overflow.", "muted")),
     node("div", { className: "phases" }, plan.after.tracks.map((section) =>
-      node("section", { className: "panel after-track" }, text("h2", section.title), text("p", section.text, "muted")))),
-    node("section", { className: "panel" }, node("header", { className: "panel-head" }, text("h2", "Parked projects")),
+      node("section", { className: "panel after-track" }, text("h2", section.title),
+        section.text && text("p", section.text, "muted"),
+        section.items && node(section.ordered ? "ol" : "ul", { className: "after-items" },
+          section.items.map((item) => text("li", item)))))),
+    node("section", { className: "panel" }, node("header", { className: "panel-head" }, text("h2", plan.after.tracks.some((section) => section.ordered) ? "Tier 4 · Parked ideas" : "Parked projects")),
       node("ul", { className: "parked" }, parked)),
     node("section", { className: "panel" }, node("header", { className: "panel-head" },
       text("h2", "Project pitches"), text("span", "2 min aloud", "micro")),
@@ -743,7 +767,7 @@ function editItem(id, date) {
     const day = dateField(item ? taskDate(item, model.deadlines) : date, { required: true });
     fields.push(field("Date", day));
     readDate = () => ({ date: day.value });
-    if (item?.deadline) fields.push(text("p", "The matching deadline uses this date too.", "muted"));
+    if (item?.deadline && !item.fixedDate) fields.push(text("p", "The matching deadline uses this date too.", "muted"));
   } else {
     const after = type === "parked" || type === "pitch";
     const day = dateField(item.date, { after });
@@ -772,7 +796,7 @@ function editItem(id, date) {
       if (custom.kind === "SOLVE") Object.assign(custom, { problem: customId, set: problemSet.value, difficulty: difficulty.value });
       state.added.push(custom);
     } else if (baseItems.has(id)) {
-      if (item.deadline) {
+      if (item.deadline && !item.fixedDate) {
         state.edits[item.deadline] = { ...state.edits[item.deadline], dates: [details.date] };
         delete details.date;
       }
@@ -874,7 +898,7 @@ function preparePlan(value) {
       ...value.deadlines.map((item) => ({ ...item, type: "deadline" })),
       ...value.projects.flatMap((group) => group.gates.map((item) => ({ ...item, type: "gate" }))),
       ...value.after.pitches.map((item) => ({ ...item, type: "pitch" })),
-      ...value.after.parked.map((item) => ({ ...item, type: "parked" })),
+      ...[...value.after.parked, ...(value.after.retiredItems ?? [])].map((item) => ({ ...item, type: "parked" })),
     ].map((item) => [item.id, item])),
   };
 }
