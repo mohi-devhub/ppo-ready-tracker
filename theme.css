@@ -1,0 +1,37 @@
+@font-face{font-family:Inter;src:url(assets/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root {
+  color-scheme:light;
+  --page:#f6f7f9; --surface:#fff; --ink:#192234; --secondary:#5b6679;
+  --accent:#b44010; --signal:#ff713c; --on-accent:#fff; --success:#147259;
+  --green-ink:var(--accent); --green-bg:var(--accent-wash);
+  --accent-wash:#ffebe0; --surface-quiet:#eef1f6; --line:#e2e6ec; --line-strong:#929cae;
+  --red:#ab2539; --focus:#166bcb; --text:var(--ink); --muted:var(--secondary); --shade:var(--surface-quiet);
+  --teal:#12af95; --blue:#349dff; --iris:#7364ec; --gold:#ffcc51; --leaves:#29aa6e;
+  --pool:#a0ddff; --foam:#daf4ff; --glass:#b7c8de; --cup:#ecf5ff;
+  --white:#fff; --terminal:#153344; --ok:#72ffba; --clay:#e16f39; --rim:#ffa661; --ink-pen:#263047;
+  --success-bg:#dcf6e9; --socket:#ff7244; --socket-base:#c94c20; --print:#fff;
+  --shadow:0 2px 3px #202c4310,0 5px 14px #202c4306;
+  --inner:inset 0 1px #ffffff55; --elevated:0 12px 52px #0b112531;
+  --backdrop:#0c102751; --veil-edge:#ffffff7a;
+  --cover1:#f9cc94; --cover2:#abdfcc; --cover3:#d1c6ff;
+  --control:12px; --card:20px; --scene:24px; --pill:999px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px;
+  --caption:13px; --copy:16px; --heading:21px; --title:clamp(32px,4vw,48px);
+  --display:"Space Grotesk", Inter, sans-serif; --ui:Inter,system-ui,sans-serif;
+  --spring:cubic-bezier(.2,1.28,.35,1); --ease:cubic-bezier(.23,1,.32,1); --drawer:cubic-bezier(.32,.72,0,1);
+  --press:150ms; --enter:220ms; --settle:280ms; --moment:560ms;
+  --safe:env(safe-area-inset-bottom,0px); --measure:1120px; --gutter:clamp(16px,4vw,40px);
+  --shelf-ink:var(--accent); --shelf-surface:var(--accent-wash);
+  font:var(--copy)/1.45 var(--ui);font-variant-numeric:tabular-nums;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --page:#10131c; --surface:#1a1e2b; --ink:#f3f5fc; --secondary:#adb7ce; --accent:#ffab75;
+  --signal:#ff8956; --on-accent:#251b16; --success:#79dbb8; --accent-wash:#402e2a;
+  --surface-quiet:#272d40; --line:#303647; --line-strong:#747f95; --red:#ff9eac; --focus:#8cd7ff;
+  --glass:#748da8; --cup:#27364a; --success-bg:#113e35; --shadow:0 2px 4px #080d1955; --inner:inset 0 1px #ffffff08;
+  --backdrop:#0607119c; --veil-edge:#0e152d88;
+  --cover1:#795024; --cover2:#265749; --cover3:#4c3a71;
+}
+.has-toy-tint{--shelf-ink:var(--toy-ink);--shelf-surface:var(--toy-surface);--pigment:color-mix(in srgb,var(--shelf-ink) 76%,var(--shelf-surface))}
+[data-theme=dark] .has-toy-tint{--shelf-ink:var(--toy-night-ink);--shelf-surface:var(--toy-night-surface)}

@@ -1,52 +1,84 @@
 <!doctype html>
-<html lang="en" data-plan-source="device">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="A study tracker with on-device progress.">
+  <meta name="description" content="A private workspace for your days, study and ideas.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f8faf8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'self'; frame-src 'none'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f7f9">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Study tracker">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" href="./assets/icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="./style.css?v=3">
-  <title>Study tracker</title>
+  <meta name="apple-mobile-web-app-title" content="Life OS">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" fetchpriority="low" as="font" type="font/woff2" crossorigin href="assets/inter-latin.woff2">
+  <link rel="preload" fetchpriority="low" as="font" type="font/woff2" crossorigin href="assets/space-grotesk-bold.woff2">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="alpine.css">
+  <link rel="stylesheet" href="life.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="modulepreload" href="garden.mjs">
+  <link rel="modulepreload" href="focus.mjs">
+  <link rel="modulepreload" href="moments.mjs">
+  <link rel="modulepreload" href="alpine.mjs">
+  <link rel="modulepreload" href="life.mjs">
+  <link rel="modulepreload" href="model.mjs">
+  <link rel="modulepreload" href="ui.mjs">
+  <link rel="modulepreload" href="daily.mjs">
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="storage.mjs">
+  <link rel="modulepreload" href="desk-model.mjs">
+  <link rel="modulepreload" href="toys.mjs">
+  <link rel="modulepreload" href="icons.mjs">
+  <title>Life OS</title>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to tracker</a>
-  <header class="topbar">
-    <div class="shell topbar-inner">
-      <a href="#today" class="brand"><img src="./assets/icon-192.png" width="35" height="35" alt=""><span id="brand-name">Study tracker</span></a>
-      <div class="tools">
-        <select id="theme" aria-label="Appearance">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-        <button id="export" type="button" disabled>Export</button>
-        <button id="import" type="button" disabled>Import</button>
-        <input type="file" id="import-file" accept=".json,application/json" hidden>
-      </div>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+  <div id="layout">
+
+    <div id="desk">
+      <header id="top"></header>
+      <main id="workspace" tabindex="-1">
+        <p id="loading" role="status">Opening workspace…</p>
+        <div id="life"></div>
+        <section id="study" hidden aria-label="Study plan">
+          <header class="page-head"><h1>Study plan</h1>
+          <details class="study-files"><summary>Plan files</summary><div class="study-toolbar">
+            <button type="button" id="choose-study-plan">Load plan</button>
+            <button type="button" id="study-import" disabled>Import study progress</button>
+            <button type="button" id="study-export" disabled>Export study progress</button>
+            <input type="file" id="study-plan-file" accept=".json,application/json" hidden>
+            <input type="file" id="study-progress-file" accept=".json,application/json" hidden>
+          </div></details></header>
+          <section id="overview" aria-label="Tracker progress"></section>
+          <nav id="views" class="views" aria-label="Tracker views" hidden>
+            <a href="#study/today" data-view="today">Today</a>
+            <a href="#week" data-view="week">Week</a>
+            <a href="#calendar" data-view="calendar">Calendar</a>
+            <a href="#map" data-view="map">Map</a>
+            <a href="#after" data-view="after">After</a>
+          </nav>
+          <div id="main" tabindex="-1"></div>
+        </section>
+      </main>
     </div>
-  </header>
-  <div class="shell">
-    <section id="overview" aria-label="Tracker progress"></section>
-    <nav id="views" class="views" aria-label="Tracker views">
-      <a href="#today" data-view="today">Today</a>
-      <a href="#week" data-view="week">Week</a>
-      <a href="#calendar" data-view="calendar">Calendar</a>
-      <a href="#map" data-view="map">Map</a>
-      <a href="#after" data-view="after">After</a>
-    </nav>
-    <main id="main" tabindex="-1">
-      <p class="empty">Loading the study plan…</p>
-    </main>
-    <noscript><p>The tracker needs JavaScript to load the plan and save progress.</p></noscript>
   </div>
+  <nav id="mobile-nav" aria-label="Mobile navigation"></nav>
+  <button type="button" id="capture" aria-label="Quick capture" title="Quick capture (Shift + Alt + N)"></button>
   <p id="status" class="toast" role="status" aria-live="polite"></p>
+  <p id="save-alert" role="alert" hidden></p>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <form id="sheet-form">
+      <div id="sheet-handle" class="sheet-handle" aria-hidden="true"></div>
+      <header><div class="sheet-heading"><div id="sheet-avatar" class="sheet-avatar" hidden></div><h2 id="sheet-title"></h2></div><button type="button" id="sheet-close" aria-label="Close dialog">×</button></header>
+      <div id="sheet-fields"></div>
+      <p id="sheet-error" role="alert"></p>
+      <footer><button type="submit" class="primary" id="sheet-submit">Save</button></footer>
+    </form>
+  </dialog>
   <dialog id="editor" aria-labelledby="dialog-title">
     <form id="editor-form">
       <h2 id="dialog-title"></h2>
@@ -57,6 +89,7 @@
       </div>
     </form>
   </dialog>
-  <script src="./app.js?v=4" defer></script>
+  <noscript><p>Enable JavaScript to open Life OS.</p></noscript>
+  <script type="module" src="life.mjs"></script>
 </body>
 </html>

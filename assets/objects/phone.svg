@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="edge">
+      <stop stop-color="#9c7ad8"/><stop offset=".31" stop-color="#593993"/><stop offset=".45" stop-color="#b786f9"/><stop offset=".62" stop-color="#6343ac"/><stop offset="1" stop-color="#352458"/>
+    </linearGradient>
+    <linearGradient id="case" x1="0" y1=".1" x2=".7" y2="1">
+      <stop stop-color="#e8d6ff"/><stop offset=".34" stop-color="#b8a1ff"/><stop offset=".73" stop-color="#8b6eea"/><stop offset="1" stop-color="#6146b4"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".5" y2="1"><stop stop-color="#fcfbff"/><stop offset="1" stop-color="#9370ee"/></linearGradient>
+    <linearGradient id="moon" x2=".45" y2="1"><stop stop-color="#fff4c1"/><stop offset="1" stop-color="#ffc250"/></linearGradient>
+    <radialGradient id="lens" cx=".3" cy=".3" r=".8"><stop stop-color="#99d4ff"/><stop offset=".38" stop-color="#30245f"/><stop offset="1" stop-color="#221847"/></radialGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter>
+  </defs>
+  <path fill="#432760" opacity=".28" filter="url(#blur)" d="m12 76 71-42 33 30-68 44Z"/>
+  <path fill="url(#edge)" d="M5 68 8 63 79 26 123 49V59Q123 64 116 69L56 109Q47 115 37 108L10 87Q5 83 5 78Z"/>
+  <path fill="url(#case)" stroke="url(#rim)" stroke-width="2" d="M11 62 75 22Q83 17 92 23L118 42Q128 50 116 58L55 99Q46 105 37 98L10 77Q1 69 11 62Z"/>
+  <path fill="none" stroke="#4e317a" stroke-linecap="round" stroke-width="3" d="m17 87 1 1m4 3 5 4m4 3 1 1m62-21 10-7"/>
+  <g transform="matrix(.83 .57 -.86 .56 85 24)">
+    <rect x="-3" y="-1" width="25" height="30" rx="7" fill="#6453ae"/>
+    <rect x="-4" y="-4" width="25" height="30" rx="7" fill="#d3c4ff" stroke="#eee4ff" stroke-width="1.4"/>
+    <g stroke="#7962bb" stroke-width="1.5" fill="url(#lens)"><circle cx="4" cy="4" r="5.8"/><circle cx="12" cy="17" r="5.8"/></g>
+    <circle cx="15" cy="4" r="2.9" fill="#fff5df"/>
+  </g>
+  <path fill="#6750aa" d="M66 54a15 12 0 1 0 10 19Q56 76 66 54"/>
+  <path fill="url(#moon)" d="M66 52a15 12 0 1 0 10 19Q56 74 66 52"/>
+  <path fill="#fff9d8" d="m74 52 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+</svg>

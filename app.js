@@ -1,4 +1,7 @@
-"use strict";
+import { inactive } from "./focus.mjs";
+import { parsePlan } from "./storage.mjs";
+import { studyCategory } from "./model.mjs";
+import { empty as emptyState, icon } from "./ui.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const main = $("#main");
@@ -11,15 +14,16 @@ const fullDate = dateFormat({ weekday: "long", day: "numeric", month: "long", ye
 const weekday = dateFormat({ weekday: "short" });
 const monthName = dateFormat({ month: "long", year: "numeric" });
 const longDate = dateFormat({ day: "numeric", month: "short", year: "numeric" });
-const devicePlanKey = "study-tracker:device-plan:v1";
+
 const themes = ["system", "light", "dark"];
 const kinds = ["SOLVE", "LEARN", "BUILD", "DSA", "PITCH", "+", "REDO", "REVIEW"];
 const statuses = ["study", "office", "off"];
-const appearance = matchMedia("(prefers-color-scheme: dark)");
+
 const dayMs = 86_400_000;
 
 let plan;
-let storageKey;
+let connection;
+let preservedProgress;
 let state;
 let dayByDate;
 let baseItems;
@@ -53,7 +57,7 @@ function button(label, action, className = "", attrs = {}) {
 }
 
 function link(label, href, className = "", attrs = {}) {
-  return node("a", { href, className, attrs }, label);
+  return node("a", { href: href.startsWith("#today") ? "#study/today" : href, className, attrs }, label);
 }
 
 function isoDate(value) {
@@ -203,7 +207,12 @@ function readBackup(backup, context = { plan, dayByDate, sets, baseItems }) {
 }
 
 function backup() {
-  return { version: 1, plan: plan.id, progress: state };
+  const progress = structuredClone(state);
+  if (preservedProgress) {
+    for (const key of ["checked", "dismissed", "added"]) progress[key].push(...preservedProgress[key]);
+    for (const key of ["edits", "day"]) Object.assign(progress[key], preservedProgress[key]);
+  }
+  return { version: 1, plan: plan.id, progress };
 }
 
 function say(message) {
@@ -215,21 +224,8 @@ function say(message) {
 }
 
 function save() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(backup()));
-    return true;
-  } catch {
-    say("This device could not save progress. Export a backup before closing.");
-    return false;
-  }
-}
-
-function applyTheme() {
-  const theme = state?.theme ?? "system";
-  const dark = theme === "dark" || (theme === "system" && appearance.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#121714" : "#f8faf8";
-  $("#theme").value = theme;
+  connection.saveProgress(backup());
+  return true;
 }
 
 function getItem(id) {
@@ -253,6 +249,7 @@ function currentModel() {
     return [id, { ...item, short: state.edits[id]?.text ?? item.short }];
   }));
   const tasks = [...plan.tasks.map(({ id }) => getItem(id)), ...state.added.map(({ id }) => getItem(id))]
+    .filter(task => !inactive(task) && !inactive(deadlines.get(task.deadline)))
     .map((task) => ({ ...task, date: taskDate(task, deadlines), check: task.deadline ?? task.id }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -260,7 +257,7 @@ function currentModel() {
   const deadlinesByDate = new Map(plan.days.map(({ date }) => [date, []]));
   const problems = new Map();
   for (const item of deadlines.values()) {
-    if (item.historyStatus) continue;
+    if (item.historyStatus || inactive(item)) continue;
     for (const date of item.dates) deadlinesByDate.get(date).push(item);
   }
   for (const task of tasks) byDate.get(task.date).push(task);
@@ -324,14 +321,17 @@ function renderOverview() {
     return node("div", { className: "set-metric" }, ring(complete, set.total),
       node("div", {}, text("strong", set.name), text("span", `${set.planned} planned`, "micro")));
   });
+  const expanded = overview.querySelector("details")?.open ?? false;
   overview.replaceChildren(
     node("div", { className: "overview-head" },
       node("div", {},
-        text("div", `${dateLabel(longDate, plan.start)} — ${dateLabel(longDate, plan.end)}`, "eyebrow"),
+        text("div", plan.title, "plan-title"),
+        text("div", `${dateLabel(longDate, plan.start)} – ${dateLabel(longDate, plan.end)}`, "plan-range"),
         node("p", { className: "countdown" }, text("strong", String(daysLeft)), " days left")),
       node("div", { className: "streak", attrs: { title: "Consecutive scheduled days with all required items checked. Off days are skipped." } },
         text("strong", String(count)), text("span", "day streak", "micro"))),
-    node("div", { className: "metrics" }, counters));
+    node("details", { className: "plan-progress", open: expanded },
+      node("summary", {}, icon("insights"), "Problem-set progress"), node("div", { className: "metrics" }, counters)));
 }
 
 function tick(checked, label, action, focus) {
@@ -617,7 +617,7 @@ function mapView() {
       node("ul", { className: "parked" }, plan.shipRules.map((rule) => text("li", rule)))),
     plan.blogs && node("section", { className: "panel" },
       node("header", { className: "panel-head" }, text("h2", "Blogs and portfolio")),
-      text("p", "Publish on mohith.xyz and cross-post new blogs to X and HF.", "muted map-note"),
+      text("p", "Publish on your site and cross-post new blogs to X and HF.", "muted map-note"),
       node("ul", { className: "map-list" }, plan.blogs.map(([name, timing]) => node("li", { className: "map-row" },
         node("div", {}, text("strong", name), text("span", timing, "task-detail")))))),
     node("section", { className: "panel normal-day" },
@@ -657,7 +657,7 @@ function afterView() {
       node("header", { className: "panel-head" }, text("h2", `${overflow.reduce((sum, group) => sum + group.after, 0)} problems carry forward`)),
       node("ul", {}, overflow.map((group) => node("li", {}, text("strong", group.name),
         text("span", `${group.after} remaining · ${plan.after.problemRanges[group.id]}`, "micro")))),
-      text("p", "Probability & Statistics and Core ML have zero planned overflow.", "muted")),
+      ),
     node("div", { className: "phases" }, plan.after.tracks.map((section) =>
       node("section", { className: "panel after-track" }, text("h2", section.title),
         section.text && text("p", section.text, "muted"),
@@ -673,7 +673,7 @@ function afterView() {
 }
 
 function currentRoute() {
-  const [view, date] = location.hash.slice(1).split("/");
+  const [view, date] = location.hash.slice(1).replace(/^study\/?/, "").split("/");
   return [ ["today", "week", "calendar", "map", "after"].includes(view) ? view : "today", inPlan(date) ? date : null ];
 }
 
@@ -817,72 +817,52 @@ function downloadBackup() {
   say("Progress backup exported.");
 }
 
-async function importBackup(event) {
-  const file = event.target.files[0];
-  event.target.value = "";
-  if (!file) return;
-  let next;
+export function importProgress(value) {
+  checkProgress(value);
+  openEditor("Import study progress", [
+    text("p", "Restore checkmarks, notes and study edits from this export. A copy of the current progress is kept first.", "muted"),
+  ], () => {
+    connection.backupStudy(backup());
+    loadProgress(value);
+  }, "Restore progress");
+}
+
+function checkProgress(value) {
+  if (!plan) throw new Error("Load the matching study plan first.");
+  const { progress } = value;
+  if (!record(progress) || value.plan !== plan.id || value.version !== 1) throw new Error("Choose a backup from this study plan.");
+  readBackup({ ...value, progress: { ...progress, checked: [], dismissed: [], day: {}, edits: {}, added: [] } });
+  if (!["checked", "dismissed", "added"].every((key) => Array.isArray(progress[key]))
+      || !["day", "edits"].every((key) => record(progress[key]))) throw new Error("The study progress file is incomplete.");
+}
+
+function loadProgress(value) {
+  preservedProgress = null;
   try {
-    if (file.size > 1024 * 1024) throw new Error("Choose a tracker file under 1 MB.");
-    const raw = await file.text();
-    const value = JSON.parse(raw);
-    if (record(value) && Array.isArray(value.tasks)) {
-      const context = preparePlan(value);
-      if (document.documentElement.dataset.planSource !== "device") {
-        throw new Error("This copy loads plan.json from the tracker folder. Refresh to load it.");
-      }
-      if (context.plan.id !== plan.id) throw new Error("Choose an updated file for this study plan.");
-      readBackup(backup(), context);
-      openEditor("Update study plan", [
-        text("p", "Use the new schedule with your saved checkmarks, notes, and edits.", "muted"),
-      ], () => {
-        const currentBackup = backup();
-        readBackup(currentBackup, context);
-        localStorage.setItem(storageKey, JSON.stringify(currentBackup));
-        localStorage.setItem(devicePlanKey, raw);
-        location.reload();
-      }, "Apply plan");
-      return;
-    }
-    next = readBackup(value);
-  } catch (error) {
-    say(error instanceof SyntaxError ? "This file is not valid JSON." : error.message);
+    state = readBackup(value);
     return;
-  }
-  openEditor("Import progress", [
-    text("p", "This replaces progress, notes, and edits on this device with the selected backup.", "muted"),
-  ], () => { state = next; applyTheme(); }, "Import and replace");
-}
-
-function showPlanPicker(problem = "") {
-  $("#views").hidden = true;
-  const input = node("input", { type: "file", accept: ".json,application/json", hidden: true });
-  const load = button("Choose plan file", () => input.click(), "primary");
-  const error = node("p", { className: "dialog-error", textContent: problem, attrs: { role: "alert" } });
-  input.addEventListener("change", async () => {
-    const file = input.files[0];
-    input.value = "";
-    if (!file) return;
-    try {
-      if (file.size > 1024 * 1024) throw new Error("Choose a plan file under 1 MB.");
-      const raw = await file.text();
-      loadPlan(JSON.parse(raw));
-      try {
-        localStorage.setItem(devicePlanKey, raw);
-      } catch {
-        say("The plan is open. This device could not save it for next time.");
+  } catch {
+    checkProgress(value);
+    const original = value.progress;
+    state = { ...blankState(), theme: original.theme, afterNotes: original.afterNotes };
+    preservedProgress = { checked: [], dismissed: [], added: [], day: {}, edits: {} };
+    for (const key of ["added", "checked", "dismissed", "edits", "day"]) {
+      const entries = Array.isArray(state[key]) ? original[key].map((v) => [null, v]) : Object.entries(original[key]);
+      for (const [name, entry] of entries) {
+        const field = name === null ? [...state[key], entry] : { ...state[key], [name]: entry };
+        try { state = readBackup({ ...value, progress: { ...state, [key]: field } }); }
+        catch {
+          if (name === null) preservedProgress[key].push(entry);
+          else preservedProgress[key][name] = entry;
+        }
       }
-    } catch {
-      showPlanPicker("Could not read this study plan. Choose your plan.json file.");
     }
-  });
-  main.replaceChildren(node("section", { className: "panel empty outside" },
-    text("h1", "Load your study plan"),
-    text("p", "Choose your plan.json file. It stays in this browser or Dock app.", "muted"),
-    node("div", {}, load, input), error));
+    say("Available progress restored. Entries for other dates or items are kept in backups.");
+  }
 }
 
-function preparePlan(value) {
+export function preparePlan(value) {
+  parsePlan(value);
   if (!record(value) || !shortString(value.id, 100) || !shortString(value.title, 100)
       || !validDate(value.start) || !validDate(value.end)
       || !["days", "tasks", "deadlines", "weeks", "sets", "projects", "phases", "rules", "sources"]
@@ -903,101 +883,93 @@ function preparePlan(value) {
   };
 }
 
-function loadPlan(value) {
+export function loadStudy(value, stored) {
   ({ plan, dayByDate, sets, baseItems } = preparePlan(value));
-  storageKey = `study-tracker:${plan.id}:v1`;
   state = blankState();
-  try {
-    const stored = localStorage.getItem(storageKey);
-    if (stored) state = readBackup(JSON.parse(stored));
-  } catch {
-    say("Saved progress could not be loaded. Import a backup to restore it.");
+  preservedProgress = null;
+  if (stored) {
+    try { loadProgress(stored); }
+    catch { say("Saved study progress remains backed up. Choose a matching progress file to restore it."); }
   }
-
   currentDay = today();
   weekDay = nearestDay(currentDay);
-  applyTheme();
-  navigate();
-  $("#brand-name").textContent = plan.title;
-  document.title = `${plan.title} · Study tracker`;
+  model = currentModel();
   $('[data-view="after"]').textContent = afterLabel();
   $("#views").hidden = false;
-  $("#export").disabled = false;
-  $("#import").disabled = false;
-  window.addEventListener("hashchange", navigate);
-  window.addEventListener("storage", (event) => {
-    if (event.key !== storageKey || !event.newValue) return;
-    try {
-      state = readBackup(JSON.parse(event.newValue));
-      applyTheme();
-      render();
-    } catch {
-      say("A change in another tab could not be loaded.");
-    }
-  });
-  document.addEventListener("visibilitychange", refreshDate);
-  setInterval(refreshDate, 60_000);
+  $("#study-export").disabled = false;
+  $("#study-import").disabled = false;
 }
 
-async function start() {
-  if (document.documentElement.dataset.planSource === "device") {
-    try {
-      const raw = localStorage.getItem(devicePlanKey);
-      if (raw) {
-        loadPlan(JSON.parse(raw));
-        return;
-      }
-      showPlanPicker();
-    } catch {
-      showPlanPicker("Choose your plan file to restore the tracker.");
-    }
+export function connectStudy(api) {
+  connection = api;
+}
+export function showStudy({ scroll = false } = {}) {
+  if (!plan) {
+    overview.replaceChildren();
+    $("#views").hidden = true;
+    $("#study-export").disabled = true;
+    $("#study-import").disabled = true;
+    main.replaceChildren(node("section", { className: "surface study-empty" },
+      text("h2", "Load your study plan"),
+      emptyState("Your tasks, dates and saved progress stay on this device.",
+        button("Choose plan file", () => $("#study-plan-file").click(), "primary"), "notes")));
     return;
   }
-
-  try {
-    if (location.protocol === "file:") throw new Error("Open this tracker from an HTTPS site or a local web server.");
-    const response = await fetch("./plan.json");
-    if (!response.ok) throw new Error("Check that plan.json was uploaded alongside index.html.");
-    loadPlan(await response.json());
-  } catch (error) {
-    main.replaceChildren(text("h1", "Could not load the tracker"), text("p", error.message, "muted"));
-  }
+  currentDay = today();
+  if (scroll) navigate();
+  else render();
 }
 
-function refreshDate() {
-  const key = today();
-  if (key !== currentDay) {
-    currentDay = key;
-    render();
-  }
+export function todayStudy(date) {
+  if (!plan || !inPlan(date)) return [];
+  model = currentModel();
+  return dayDetails(date).visible.map((task) => ({ ...task, done: model.checked.has(task.check) }));
 }
+export function tickStudy(id, enabled) {
+  if (plan) setChecked(id, enabled);
+}
+export function completedStudy() {
+  if (!plan) return [];
+  model = currentModel();
+  return model.tasks.flatMap((task) => {
+    const category = studyCategory(task);
+    return category && task.minutes > 0 && model.checked.has(task.check)
+      ? [{ id: task.id, date: task.date, category, minutes: task.minutes }] : [];
+  });
+}
+export const hasPlan = () => Boolean(plan);
 
-$(".skip-link").addEventListener("click", (event) => {
-  event.preventDefault();
-  main.focus();
-});
 $("#dialog-cancel").addEventListener("click", () => dialog.close());
 editor.addEventListener("submit", (event) => {
   event.preventDefault();
   try {
     saveEditor();
     dialog.close();
-    const saved = save();
+    save();
     render(returnFocus);
-    if (saved) say($("#dialog-submit").textContent === "Import and replace" ? "Progress imported." : "Saved.");
+    say("Saved.");
   } catch (error) {
     $("#dialog-error").textContent = error.message;
   }
 });
-$("#export").addEventListener("click", downloadBackup);
-$("#import").addEventListener("click", () => $("#import-file").click());
-$("#import-file").addEventListener("change", importBackup);
-$("#theme").addEventListener("change", (event) => {
-  if (!state) return;
-  state.theme = event.target.value;
-  applyTheme();
-  save();
-});
-appearance.addEventListener("change", applyTheme);
-applyTheme();
-start();
+$("#study-export").addEventListener("click", downloadBackup);
+
+export function unloadStudy() {
+  plan = null;
+  state = null;
+  model = null;
+}
+
+
+export function findRecords() {
+  if (!plan) return [];
+  const result = currentModel();
+  return [
+    ...result.tasks.map(t => ({ route:"week", id:t.date, date:t.date, name:t.text, detail:t.kind, label:"Study" })),
+    ...[...result.deadlines.values()].map(t => ({ route:"map", id:"", name:t.text || t.short, detail:t.dates.join(" "), label:"Deadline" })),
+    ...plan.projects.flatMap(project => project.gates.map(t => ({ route:"map", id:"", name:getItem(t.id)?.text || t.text, detail:project.name, label:"Project" }))),
+    ...[...plan.after.parked, ...plan.after.pitches, ...(plan.after.retiredItems || [])].map(t => ({ route:"after", id:"", name:t.text || t.title, label:"After" })),
+    ...Object.entries(state.day).filter(([,entry]) => entry.note).map(([id,entry]) => ({ route:"week", id, date:id, name:entry.note, label:"Study note" })),
+    ...state.afterNotes ? [{ route:"after", id:"", name:state.afterNotes, label:"After" }] : [],
+  ].filter(record => record.name);
+}

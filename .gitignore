@@ -1,0 +1,20 @@
+# Local plans, backups, diagnostics and personal exports
+plan.json
+plan.*.json
+*backup*.json
+study-tracker-progress-*.json
+life-os-*.json
+personal/
+screenshots/
+test-results/
+node_modules/
+.env*
+.DS_Store
+*progress*.json
+*workspace*.json
+*.webm
+*.mp4
+*.sqlite*
+playwright-report/
+lighthouse*.html
+lighthouse*.json

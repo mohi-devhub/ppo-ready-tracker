@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+ <rect data-role="silhouette" x="3" y="3" width="5" height="18" rx="1"/>
+ <rect x="3" y="3" width="5" height="18" rx="1"/>
+ <path d="m13 5 2.5-.7q1.6-.4 2 1.2l3.3 12.3q.4 1.6-1.2 2l-2.5.7q-1.6.4-2-1.2L11.8 7Q11.4 5.4 13 5Z"/>
+ <path d="M3 16h5m6 0 5-1.35"/>
+</svg>

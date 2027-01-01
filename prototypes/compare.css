@@ -1,0 +1,29 @@
+@font-face{font-family:inter;src:url(../assets/inter-latin.woff2)}
+@font-face{font-family:serif2;src:url(../assets/fraunces-latin.woff2)}
+*{box-sizing:border-box}body{margin:auto;padding:0 5%;max-width:1240px;color:#192635;background:#f7f8fa;font:16px inter;--accent:#fd7338;--paper:white}
+header,nav,section,.spread,.tempo main,.folio main{display:flex;gap:20px;align-items:center}
+header{justify-content:space-between;padding:28px 0}header b{font-size:21px;letter-spacing:-1px}
+nav a{color:inherit;font-size:14px}button{border:0;background:var(--paper);color:inherit;border-radius:18px;padding:20px;text-align:left;font:600 16px inter;cursor:pointer;box-shadow:0 2px 5px #0001}
+button:active{transform:scale(.97)}header button{padding:10px 16px;font-size:13px}
+.postcard{container-type:inline-size;position:relative;overflow:hidden;border-radius:26px;height:240px}
+section{position:relative;flex-direction:column;align-items:start;gap:16px;padding:44px}
+time{font-size:14px;font-weight:700}h1{font-size:48px;letter-spacing:-.05em;margin:0}h2{letter-spacing:-.04em;margin:24px 0 16px}
+.spread{align-items:start;gap:36px}aside{flex:1}.spread article{width:34%}
+button b{float:right;font-size:14px}
+.counters,.checks{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}
+.glasses,.sockets{display:flex;gap:8px;align-items:center;margin-top:20px;height:48px;justify-content:space-evenly}
+i{flex:1;height:38px;max-width:34px;background:#63b6f726;border-radius:4px 4px 10px 10px;border:2px solid #83b8de;display:grid;place-items:center;font-style:normal}
+.filled{background:#319eea;color:white}
+.sockets i,em{max-width:64px;border-radius:12px;border:2px solid #bbb8;font:normal 22px inter;text-align:center}
+.sockets .filled,button[aria-pressed=true] em{background:var(--accent);color:white;border-color:transparent}
+em{display:inline-grid;vertical-align:middle;place-items:center;width:30px;height:30px;margin-right:12px;border-radius:50%;font-size:17px}
+label{display:flex;gap:12px;padding:20px 0;border-bottom:1px solid #8884;align-items:center}input{accent-color:var(--accent);width:20px;height:20px}
+.tempo{background:#111423;color:white;--accent:#897aff;--paper:#24253c}
+.tempo main,.folio main{gap:80px;align-items:start}.stage{width:38%;text-align:center}
+.tempo section{align-items:center;padding:32px 0}.dial{border-radius:50%;width:80%;margin:40px auto 0;aspect-ratio:1;background:conic-gradient(#cedf5a 58%,#3a4162 0);display:grid;place-items:center}
+.dial span{display:grid;place-content:center;width:88%;aspect-ratio:1;border-radius:50%;background:#111423;font-size:84px;letter-spacing:-.07em}small{font-size:14px;letter-spacing:0}
+.folio{background:#fffaf5;--accent:#bd3a52;--paper:transparent}.folio h1,.folio h2{font-family:serif2;font-weight:500}.folio h1{font-size:60px}.folio section{padding:28px 0;border-block:2px solid}.folio button{border-radius:0;box-shadow:none;border-bottom:1px solid #8885;padding-left:0}.folio .counters,.folio .checks{grid-template-columns:1fr;gap:0}
+@media(max-width:830px){
+ .spread,.tempo main,.folio main{display:block}.spread article,.stage{width:100%}header b{font-size:16px}header,nav{gap:10px}header{padding:20px 0}
+ section{padding:22px;gap:8px;font-size:14px}.postcard{height:220px}h1,.folio h1{font-size:32px}h2{font-size:20px}.counters{grid-template-columns:1fr}button{padding:14px;font-size:14px}.dial{width:42%;margin-top:12px}.dial span{font-size:40px}.glasses,.sockets{height:34px;margin-top:14px}em{margin-right:6px;width:24px;height:24px}
+}

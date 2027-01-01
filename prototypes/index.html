@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life OS studies</title>
+<link rel="stylesheet" href="../alpine.css">
+<link rel="stylesheet" href="compare.css">
+<body><header><b>Life OS</b><nav><a href="?style=alpine">Alpine</a><a href="?style=tempo">Tempo</a><a href="?style=folio">Folio</a></nav><button id="reset">Reset</button></header>
+<main></main><script type="module">
+import {lake} from "../alpine.mjs";
+const style = new URLSearchParams(location.search).get("style")||"alpine";
+document.body.className=style;
+const zero=new URLSearchParams(location.search).has("zero");
+let water=zero?0:5, dsa=zero?0:2;
+const habits=["Exercise","Read a paper","ML coding","Journal"];
+const done=new Set(zero?[]:[0,1]);
+const reset=document.querySelector("#reset");
+reset.onclick=()=>{location.search="?style="+style+(zero?"":"&zero")};
+reset.textContent=zero?"Sample":"Clear";
+function display(){
+ const sky='<div class="scenery">'+lake()+'</div>';
+ const dial='<div class="dial"><span>38<small>min left</small></span></div>';
+ const clock='<section><time>08:15 – 09:45</time><h1>DSA practice</h1><div>Up next　Plan the day</div></section>';
+ const glasses='<button data-action="water">Water <b>'+water+'/8</b><div class="glasses">'+Array.from({length:8},(_,i)=>'<i class="'+(i<water?'filled':'')+'"></i>').join('')+'</div></button>';
+ const sockets='<button data-action="dsa">Commit45 <b>Day 3</b><div class="sockets">'+Array.from({length:3},(_,i)=>'<i class="'+(i<dsa?'filled':'')+'">'+(i<dsa?'✓':'+')+'</i>').join('')+'</div></button>';
+ const list=habits.map((name,i)=>'<button data-action="'+i+'" aria-pressed="'+done.has(i)+'"><em>'+(done.has(i)?'✓':'')+'</em>'+name+'</button>').join('');
+ const tasks='<article><h2>On the list</h2><label><input type="checkbox"> Read the evals guide</label><label><input type="checkbox"> Review paired samples</label><label><input type="checkbox"> Outline the paper</label></article>';
+ const toys='<div class="counters">'+glasses+sockets+'</div><div class="checks">'+list+'</div>';
+ const intro='<h2>Friday, January 1</h2>';
+ document.querySelector("main").innerHTML=style==="alpine"?intro+'<div class="postcard">'+sky+clock+'</div><div class="spread"><aside><h2>Daily habits</h2>'+toys+'</aside>'+tasks+'</div>':style==="tempo"?'<div class="stage">'+intro+dial+clock+'</div><aside>'+toys+tasks+'</aside>':'<aside>'+intro+clock+tasks+'</aside><aside><h2>Daily marks</h2>'+toys+'</aside>';
+}
+display();
+document.querySelector("main").onclick=e=>{
+ const id=e.target.closest("button")?.dataset.action;
+ if(!id)return;
+ const remaining=[...document.querySelectorAll("input")].map(i=>i.checked);
+ if(id==='water')water=(water+1)%9;else if(id==='dsa')dsa=(dsa+1)%4;else done.has(+id)?done.delete(+id):done.add(+id);
+ display();
+ document.querySelectorAll("input").forEach((i,n)=>i.checked=remaining[n]);
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+ const el=document.querySelector('[data-action="'+id+'"]');
+ (el.querySelector('.filled:has(+ i:not(.filled)), .filled:last-child, em')||el).animate([{transform:style==='folio'?'rotate(-22deg)':style==='tempo'?'scale(.8)':'translateY(6px)',opacity:.5},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.2,1.6,.35,1)'});
+ }
+};
+</script></body></html>
